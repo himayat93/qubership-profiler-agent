@@ -41,6 +41,20 @@ func (csConfig *CSConfig) readClientCredentials(ctx context.Context) (err error)
 	return
 }
 
+// readServiceAccountToken returns the JWT of the pod's ServiceAccount, or an error when the token
+// file is missing or empty.
+func readServiceAccountToken(ctx context.Context) (string, error) {
+	token, err := readSecret(ctx, constants.KubeSaTokenFilePath)
+	if err != nil {
+		return "", err
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return "", fmt.Errorf("ServiceAccount token file %s is empty", constants.KubeSaTokenFilePath)
+	}
+	return token, nil
+}
+
 func readSecret(ctx context.Context, path string) (value string, err error) {
 	if val, has := testMockMap[path]; has {
 		return val, nil

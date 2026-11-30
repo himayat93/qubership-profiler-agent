@@ -194,6 +194,12 @@ func IsConsulEnabled() bool {
 	return len(url) > 0
 }
 
+// ConsulAuthMethodName returns the Consul auth method for the ServiceAccount login, or an empty
+// string when CONSUL_AUTH_METHOD is unset or blank, in which case the IDP login applies.
+func ConsulAuthMethodName() string {
+	return strings.TrimSpace(os.Getenv(ConsulAuthMethod))
+}
+
 // ConsulUrl Consul address
 func ConsulUrl() (url string, err error) {
 	url = strings.TrimSpace(os.Getenv(ConsulAddress))

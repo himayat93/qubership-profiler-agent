@@ -40,6 +40,7 @@ func (consulCfg *ConsulCfg) InitConfig(ctx context.Context) (err error) {
 // ExportConfig allows to change nc-diagnostic-agent settings in case when CONSUL_ENABLED=true
 // In this case will use the following envs:
 // * CONSUL_ADDRESS    - Consul address for fetch settings from Consul
+// * CONSUL_AUTH_METHOD - Consul auth method for the ServiceAccount token login; IDP login is the fallback
 // * IDP_URL           - IDP address for fetching a token
 // * CLOUD_NAMESPACE   - microservice namespace
 // * MICROSERVICE_NAME - microservice name
@@ -129,6 +130,19 @@ func (consulCfg *ConsulCfg) prepareClient(ctx context.Context, aclToken string) 
 }
 
 func (consulCfg *ConsulCfg) prepareAclToken(ctx context.Context) (string, error) {
+	// Log in with the ServiceAccount token first; the IDP login below is the fallback
+	if authMethod := constants.ConsulAuthMethodName(); authMethod != "" {
+		saToken, err := readServiceAccountToken(ctx)
+		if err == nil {
+			var aclToken string
+			aclToken, err = consulCfg.getSecretIdByM2MToken(ctx, authMethod, saToken)
+			if err == nil {
+				return aclToken, nil
+			}
+		}
+		log.Errorf(ctx, err, "Consul login with the ServiceAccount token and auth method '%s' failed, falling back to IDP", authMethod)
+	}
+
 	// Read client credentials for IDP
 	err := consulCfg.readClientCredentials(ctx)
 	if err != nil {
@@ -142,21 +156,23 @@ func (consulCfg *ConsulCfg) prepareAclToken(ctx context.Context) (string, error)
 
 	// Generate ACL token
 	var aclToken string
-	aclToken, err = consulCfg.getSecretIdByM2MToken(ctx)
+	aclToken, err = consulCfg.getSecretIdByM2MToken(ctx, consulCfg.Namespace, consulCfg.M2MToken)
 	if err != nil {
 		return "", fmt.Errorf("export from Consul failed: %v", err)
 	}
 	return aclToken, nil
 }
 
-func (consulCfg *ConsulCfg) getSecretIdByM2MToken(ctx context.Context) (token string, err error) {
+// getSecretIdByM2MToken logs in to Consul with bearerToken through authMethod and returns the
+// SecretID of the issued ACL token.
+func (consulCfg *ConsulCfg) getSecretIdByM2MToken(ctx context.Context, authMethod, bearerToken string) (token string, err error) {
 	if token, has := testMockMap["aclToken"]; has {
 		return token, nil
 	}
 
 	payload := map[string]string{
-		"AuthMethod":  consulCfg.Namespace,
-		"BearerToken": consulCfg.M2MToken,
+		"AuthMethod":  authMethod,
+		"BearerToken": bearerToken,
 	}
 	var payloadJson []byte
 	payloadJson, err = json.Marshal(payload)
@@ -202,7 +218,7 @@ func (consulCfg *ConsulCfg) getSecretIdByM2MToken(ctx context.Context) (token st
 		return
 	}
 	secretId, isOk := respBodyMap["SecretID"].(string)
-	if !isOk {
+	if !isOk || secretId == "" {
 		return "", errors.New("error while creating ACL token")
 	}
 	log.Info(ctx, "Successfully created ACL token")

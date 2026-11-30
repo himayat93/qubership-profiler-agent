@@ -41,8 +41,10 @@ const (
 	NcCloudNamespace        = "CLOUD_NAMESPACE"
 	EnvNamespace            = "NAMESPACE"
 	KubeNamespaceFilePath   = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
+	KubeSaTokenFilePath     = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 	NcMicroServiceName      = "MICROSERVICE_NAME"
 	NcServiceName           = "SERVICE_NAME"
 	IdpAddress              = "IDP_URL" // NOT(!) in Cloud Passport
+	ConsulAuthMethod        = "CONSUL_AUTH_METHOD" // Consul auth method for the ServiceAccount login; empty selects the IDP login
 	TlsEnabled              = "TLS_ENABLED"
 )

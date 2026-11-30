@@ -202,6 +202,20 @@ func TestIsConfigServerEnabled(t *testing.T) {
 	os.Setenv("CONFIG_SERVER", "")
 }
 
+func TestConsulAuthMethodName(t *testing.T) {
+	assert.Equal(t, "CONSUL_AUTH_METHOD", ConsulAuthMethod)
+	cases := map[string]string{
+		"":                         "",
+		"   ":                      "",
+		"applications-k8s-m2m":     "applications-k8s-m2m",
+		" applications-k8s-m2m \n": "applications-k8s-m2m",
+	}
+	for value, want := range cases {
+		t.Setenv(ConsulAuthMethod, value)
+		assert.Equal(t, want, ConsulAuthMethodName(), "CONSUL_AUTH_METHOD=%q", value)
+	}
+}
+
 func TestConfigServerUrl(t *testing.T) {
 	url, err := ConfigServerUrl()
 	assert.Equal(t, "", url) // disabled by default
